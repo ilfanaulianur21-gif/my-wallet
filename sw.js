@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-wallet-v1';
+const CACHE_NAME = 'my-wallet-v2';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', (event) => {
