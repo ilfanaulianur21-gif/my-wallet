@@ -1387,17 +1387,63 @@
             // Deteksi lingkungan Google Apps Script Web App
             const isGAS = typeof google !== 'undefined' && google.script && google.script.run;
 
-            function runGas(fnName, ...args) {
-                return new Promise((resolve, reject) => {
-                    if (!isGAS) {
-                        return reject(new Error('Google Apps Script tidak tersedia.'));
-                    }
-                    const runner = google.script.run
-                        .withSuccessHandler(resolve)
-                        .withFailureHandler(reject);
-                    runner[fnName](...args);
-                });
-            }
+            function getCloudConfig() {
+    let url = (localStorage.getItem('mywallet_url') || '').trim();
+    let apiKey = (localStorage.getItem('mywallet_key') || '').trim();
+
+    if (!url) {
+        url = (prompt('Masukkan URL Web App Apps Script (akhiran /exec):') || '').trim();
+        if (url) localStorage.setItem('mywallet_url', url);
+    }
+    if (url && !apiKey) {
+        apiKey = (prompt('Masukkan API_KEY (sama dengan di Apps Script):') || '').trim();
+        if (apiKey) localStorage.setItem('mywallet_key', apiKey);
+    }
+    return { url, apiKey };
+}
+
+async function fetchToSheets(action, args = []) {
+    const { url, apiKey } = getCloudConfig();
+    if (!url || !apiKey) {
+        throw new Error('URL atau API_KEY belum diisi.');
+    }
+
+    const payload = { apiKey, action };
+    if (action === 'addTransactions') payload.txList = args[0];
+    if (action === 'deleteTransactionById') payload.id = args[0];
+    if (action === 'saveSettings') payload.settings = args[0];
+
+    const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+    });
+
+    const text = await response.text();
+    let hasil;
+    try {
+        hasil = JSON.parse(text);
+    } catch (e) {
+        throw new Error('Respons bukan JSON. Cek URL /exec dan pastikan akses deployment "Siapa saja".');
+    }
+
+    if (hasil && hasil.success === false && String(hasil.error || '').includes('Akses ditolak')) {
+        localStorage.removeItem('mywallet_key');
+    }
+    return hasil;
+}
+
+function runGas(fnName, ...args) {
+    if (isGAS) {
+        return new Promise((resolve, reject) => {
+            const runner = google.script.run
+                .withSuccessHandler(resolve)
+                .withFailureHandler(reject);
+            runner[fnName](...args);
+        });
+    }
+    return fetchToSheets(fnName, args);
+}
 
             // Daftar Kategori & Metadata Tampilan (ikon, warna latar, warna grafik)
             const INCOME_CATEGORIES = ['Gaji', 'Bonus', 'Freelance', 'Investasi', 'Hadiah', 'Lainnya'];
