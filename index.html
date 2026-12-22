@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="id">
-<link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#059669">
-<link rel="apple-touch-icon" href="./icon-192.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="My Wallet">
 <head>
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#059669">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="My Wallet">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Wallet — Keuangan Pribadi, Tabungan & Dana Darurat</title>
@@ -359,9 +359,9 @@
 
                 <!-- Tombol Aksi (Tampilan, Ekspor CSV & Reset Data) -->
                 <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                    <span id="syncStatusBadge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-xl border bg-slate-50 text-slate-600 border-slate-200">
-                        💾 Mode Lokal
-                    </span>
+                    <button id="syncStatusBadge" type="button" title="Atur Koneksi Google Sheets" class="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium rounded-xl border bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200 transition-colors cursor-pointer shrink-0">
+                        💾<span class="hidden sm:inline"> Mode Lokal</span>
+                    </button>
                     <button id="btnOpenAppearanceModal" type="button" title="Pengaturan Tampilan & Background" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl transition-colors cursor-pointer">
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
@@ -1373,83 +1373,80 @@
             </div>
         </div>
     </div>
+<!-- MODAL 7: KONEKSI GOOGLE SHEETS -->
+    <div id="cloudModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 animate-toast">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <span>☁️</span> Koneksi Google Sheets
+                </h3>
+                <button id="btnCloseCloudModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-4">
+                Simpan dan sinkronkan catatan keuangan Anda otomatis ke Google Sheets tanpa pop-up browser.
+            </p>
 
-    <!-- Container Notifikasi Toast -->
-    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-    <!-- Logika Aplikasi -->
-    <script>
-        (function () {
-            'use strict';
-
-            // Kunci LocalStorage v3 (mendukung 3 kantong saldo & pengaturan target)
-            const STORAGE_KEY = 'catatmasuk_transactions_v3';
-            const SETTINGS_KEY = 'catatmasuk_settings_v3';
-            const INIT_FLAG_KEY = 'catatmasuk_initialized_v3';
-            const CUSTOM_BG_KEY = 'catatmasuk_custom_bg_v1';
-            const RANDOM_BG_KEY = 'catatmasuk_random_bg_url_v1';
-
-            // Deteksi lingkungan Google Apps Script Web App
+            <div id="cloudStatusBox" class="mb-4 px-3.5 py-2.5 rounded-xl border text-xs font-medium bg-slate-50 text-slate-600 border-slate-200">
+               // Deteksi lingkungan Google Apps Script Web App & Konfigurasi Cloud
+            const CLOUD_URL_KEY = 'mywallet_url';
+            const CLOUD_KEY_KEY = 'mywallet_key';
+            const CLOUD_PENDING_UPLOAD_KEY = 'mywallet_pending_upload';
             const isGAS = typeof google !== 'undefined' && google.script && google.script.run;
 
             function getCloudConfig() {
-    let url = (localStorage.getItem('mywallet_url') || '').trim();
-    let apiKey = (localStorage.getItem('mywallet_key') || '').trim();
+                return {
+                    url: (localStorage.getItem(CLOUD_URL_KEY) || '').trim(),
+                    apiKey: (localStorage.getItem(CLOUD_KEY_KEY) || '').trim()
+                };
+            }
 
-    if (!url) {
-        url = (prompt('Masukkan URL Web App Apps Script (akhiran /exec):') || '').trim();
-        if (url) localStorage.setItem('mywallet_url', url);
-    }
-    if (url && !apiKey) {
-        apiKey = (prompt('Masukkan API_KEY (sama dengan di Apps Script):') || '').trim();
-        if (apiKey) localStorage.setItem('mywallet_key', apiKey);
-    }
-    return { url, apiKey };
-}
+            function isCloudEnabled() {
+                if (isGAS) return true;
+                const { url, apiKey } = getCloudConfig();
+                return Boolean(url && apiKey);
+            }
 
-async function fetchToSheets(action, args = []) {
-    const { url, apiKey } = getCloudConfig();
-    if (!url || !apiKey) {
-        throw new Error('URL atau API_KEY belum diisi.');
-    }
+            async function fetchToSheets(action, args = [], overrideConfig = null) {
+                const { url, apiKey } = overrideConfig || getCloudConfig();
+                if (!url || !apiKey) {
+                    throw new Error('URL Web App atau API Key belum diisi.');
+                }
 
-    const payload = { apiKey, action };
-    if (action === 'addTransactions') payload.txList = args[0];
-    if (action === 'deleteTransactionById') payload.id = args[0];
-    if (action === 'saveSettings') payload.settings = args[0];
+                const payload = { apiKey, action };
+                if (action === 'addTransactions') payload.txList = args[0];
+                if (action === 'deleteTransactionById') payload.id = args[0];
+                if (action === 'saveSettings') payload.settings = args[0];
 
-    const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
-    });
+                const response = await fetch(url, {
+                    method: 'POST',
+                    redirect: 'follow',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
 
-    const text = await response.text();
-    let hasil;
-    try {
-        hasil = JSON.parse(text);
-    } catch (e) {
-        throw new Error('Respons bukan JSON. Cek URL /exec dan pastikan akses deployment "Siapa saja".');
-    }
+                const text = await response.text();
+                let hasil;
+                try {
+                    hasil = JSON.parse(text);
+                } catch (e) {
+                    throw new Error('Respons bukan JSON. Pastikan URL berakhiran /exec dan akses deployment "Siapa saja".');
+                }
+                return hasil;
+            }
 
-    if (hasil && hasil.success === false && String(hasil.error || '').includes('Akses ditolak')) {
-        localStorage.removeItem('mywallet_key');
-    }
-    return hasil;
-}
-
-function runGas(fnName, ...args) {
-    if (isGAS) {
-        return new Promise((resolve, reject) => {
-            const runner = google.script.run
-                .withSuccessHandler(resolve)
-                .withFailureHandler(reject);
-            runner[fnName](...args);
-        });
-    }
-    return fetchToSheets(fnName, args);
-}
-
+            function runGas(fnName, ...args) {
+                if (isGAS) {
+                    return new Promise((resolve, reject) => {
+                        const runner = google.script.run
+                            .withSuccessHandler(resolve)
+                            .withFailureHandler(reject);
+                        runner[fnName](...args);
+                    });
+                }
+                return fetchToSheets(fnName, args);
+            }
             // Daftar Kategori & Metadata Tampilan (ikon, warna latar, warna grafik)
             const INCOME_CATEGORIES = ['Gaji', 'Bonus', 'Freelance', 'Investasi', 'Hadiah', 'Lainnya'];
             const EXPENSE_CATEGORIES = ['Makan & Minum', 'Transportasi', 'Tagihan', 'Belanja', 'Kesehatan', 'Hiburan', 'Pendidikan', 'Lainnya'];
@@ -1822,21 +1819,36 @@ function runGas(fnName, ...args) {
             // --- PENYIMPANAN LOCALSTORAGE & GOOGLE SHEETS ---
             function setSyncStatus(state, text) {
                 if (!dom.syncStatusBadge) return;
-                if (!isGAS) {
-                    dom.syncStatusBadge.textContent = '💾 Mode Lokal';
-                    dom.syncStatusBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-xl border bg-slate-50 text-slate-600 border-slate-200';
-                    return;
-                }
-                if (state === 'syncing') {
-                    dom.syncStatusBadge.textContent = text || '🔄 Menyinkronkan...';
-                    dom.syncStatusBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-xl border bg-amber-50 text-amber-700 border-amber-200';
+                const baseCls = 'inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium rounded-xl border transition-colors cursor-pointer shrink-0';
+                let icon = '💾';
+                let label = text || 'Mode Lokal';
+                let colorCls = 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200';
+
+                if (!isCloudEnabled() || state === 'local') {
+                    icon = '💾';
+                    label = text || 'Mode Lokal';
+                    colorCls = 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200';
+                } else if (state === 'syncing') {
+                    icon = '🔄';
+                    label = text || 'Menyinkronkan...';
+                    colorCls = 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200';
                 } else if (state === 'error') {
-                    dom.syncStatusBadge.textContent = text || '⚠️ Gagal Sinkron';
-                    dom.syncStatusBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-xl border bg-rose-50 text-rose-700 border-rose-200';
+                    icon = '⚠️';
+                    label = text || 'Gagal Sinkron';
+                    colorCls = 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200';
                 } else {
-                    dom.syncStatusBadge.textContent = text || '☁️ Google Sheets';
-                    dom.syncStatusBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-xl border bg-emerald-50 text-emerald-700 border-emerald-200';
+                    icon = '☁️';
+                    label = text || 'Google Sheets';
+                    colorCls = 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200';
                 }
+
+                dom.syncStatusBadge.className = `${baseCls} ${colorCls}`;
+                dom.syncStatusBadge.textContent = '';
+                dom.syncStatusBadge.appendChild(document.createTextNode(icon));
+                const span = document.createElement('span');
+                span.className = 'hidden sm:inline';
+                span.textContent = ' ' + label;
+                dom.syncStatusBadge.appendChild(span);
             }
 
             function saveLocalData() {
@@ -1850,15 +1862,17 @@ function runGas(fnName, ...args) {
 
             async function syncAddTransactions(newTxs) {
                 saveLocalData();
-                if (!isGAS) return;
+                if (!isCloudEnabled()) return;
                 try {
-                    setSyncStatus('syncing', '🔄 Menyimpan ke Sheets...');
+                    setSyncStatus('syncing', 'Menyimpan...');
                     const res = await runGas('addTransactions', newTxs);
                     if (res && res.success) {
+                        localStorage.removeItem(CLOUD_PENDING_UPLOAD_KEY);
                         setSyncStatus('ready');
                     } else {
-                        setSyncStatus('error');
-                        showToast('Gagal simpan ke Google Sheets: ' + (res && res.error ? res.error : ''), 'error');
+                        const errMsg = res && res.error ? res.error : 'Cek koneksi/API Key.';
+                        setSyncStatus('error', String(errMsg).includes('Akses ditolak') ? 'API Key Ditolak' : 'Gagal Sinkron');
+                        showToast('Gagal simpan ke Google Sheets: ' + errMsg, 'error');
                     }
                 } catch (err) {
                     setSyncStatus('error');
@@ -1868,12 +1882,17 @@ function runGas(fnName, ...args) {
 
             async function syncDeleteTransaction(id) {
                 saveLocalData();
-                if (!isGAS) return;
+                if (!isCloudEnabled()) return;
                 try {
-                    setSyncStatus('syncing', '🔄 Menghapus di Sheets...');
+                    setSyncStatus('syncing', 'Menghapus...');
                     const res = await runGas('deleteTransactionById', id);
-                    if (res && res.success) setSyncStatus('ready');
-                    else setSyncStatus('error');
+                    if (res && res.success) {
+                        setSyncStatus('ready');
+                    } else {
+                        const errMsg = res && res.error ? res.error : '';
+                        setSyncStatus('error', String(errMsg).includes('Akses ditolak') ? 'API Key Ditolak' : 'Gagal Sinkron');
+                        showToast('Gagal menghapus di Google Sheets' + (errMsg ? ': ' + errMsg : '.'), 'error');
+                    }
                 } catch (err) {
                     setSyncStatus('error');
                     showToast('Gagal menghapus di Google Sheets.', 'error');
@@ -1882,12 +1901,17 @@ function runGas(fnName, ...args) {
 
             async function syncSaveSettings() {
                 saveLocalData();
-                if (!isGAS) return;
+                if (!isCloudEnabled()) return;
                 try {
-                    setSyncStatus('syncing', '🔄 Menyimpan Pengaturan...');
+                    setSyncStatus('syncing', 'Menyimpan...');
                     const res = await runGas('saveSettings', settings);
-                    if (res && res.success) setSyncStatus('ready');
-                    else setSyncStatus('error');
+                    if (res && res.success) {
+                        setSyncStatus('ready');
+                    } else {
+                        const errMsg = res && res.error ? res.error : '';
+                        setSyncStatus('error', String(errMsg).includes('Akses ditolak') ? 'API Key Ditolak' : 'Gagal Sinkron');
+                        showToast('Gagal menyimpan pengaturan ke Google Sheets' + (errMsg ? ': ' + errMsg : '.'), 'error');
+                    }
                 } catch (err) {
                     setSyncStatus('error');
                     showToast('Gagal menyimpan pengaturan ke Google Sheets.', 'error');
@@ -1896,30 +1920,57 @@ function runGas(fnName, ...args) {
 
             async function syncResetAll() {
                 saveLocalData();
-                if (!isGAS) return;
+                if (!isCloudEnabled()) return;
                 try {
-                    setSyncStatus('syncing', '🔄 Mereset Sheets...');
+                    setSyncStatus('syncing', 'Mereset...');
                     const res = await runGas('resetAllData');
-                    if (res && res.success) setSyncStatus('ready');
-                    else setSyncStatus('error');
+                    if (res && res.success) {
+                        localStorage.removeItem(CLOUD_PENDING_UPLOAD_KEY);
+                        setSyncStatus('ready');
+                    } else {
+                        const errMsg = res && res.error ? res.error : '';
+                        setSyncStatus('error', String(errMsg).includes('Akses ditolak') ? 'API Key Ditolak' : 'Gagal Sinkron');
+                        showToast('Gagal mereset data di Google Sheets' + (errMsg ? ': ' + errMsg : '.'), 'error');
+                    }
                 } catch (err) {
                     setSyncStatus('error');
                     showToast('Gagal mereset data di Google Sheets.', 'error');
                 }
             }
 
-            async function loadData() {
-                if (isGAS) {
+            async function loadData(options = {}) {
+                const forceCloud = Boolean(options && options.forceCloud);
+                if (isCloudEnabled()) {
                     try {
-                        setSyncStatus('syncing', '🔄 Memuat dari Sheets...');
+                        setSyncStatus('syncing', 'Memuat...');
                         const res = await runGas('getInitialData');
                         if (res && res.success) {
-                            transactions = Array.isArray(res.transactions) ? res.transactions : [];
-                            if (res.settings) {
-                                settings = Object.assign({}, settings, res.settings);
+                            const sheetTxs = Array.isArray(res.transactions) ? res.transactions : [];
+                            const savedLocalRaw = localStorage.getItem(STORAGE_KEY);
+                            let savedLocalTxs = [];
+                            try { savedLocalTxs = savedLocalRaw ? JSON.parse(savedLocalRaw) : []; } catch (_) { savedLocalTxs = []; }
+                            const pendingUpload = localStorage.getItem(CLOUD_PENDING_UPLOAD_KEY) === '1';
+
+                            if (!forceCloud && pendingUpload && sheetTxs.length === 0 && Array.isArray(savedLocalTxs) && savedLocalTxs.length > 0) {
+                                transactions = savedLocalTxs;
+                                const savedSettings = localStorage.getItem(SETTINGS_KEY);
+                                if (savedSettings) {
+                                    try { settings = Object.assign({}, settings, JSON.parse(savedSettings)); } catch (_) {}
+                                }
+                                setSyncStatus('ready', 'Perlu Unggah');
+                                showToast('Data lokal dipertahankan. Klik status Google Sheets untuk mengunggah.', 'error');
+                            } else {
+                                transactions = sheetTxs;
+                                if (res.settings) {
+                                    settings = Object.assign({}, settings, res.settings);
+                                }
+                                if (sheetTxs.length > 0 || forceCloud) {
+                                    localStorage.removeItem(CLOUD_PENDING_UPLOAD_KEY);
+                                }
+                                saveLocalData();
+                                setSyncStatus('ready');
                             }
-                            saveLocalData();
-                            setSyncStatus('ready');
+
                             if (settings.themeMode === 'random' && settings.autoRandomBg) {
                                 pickRandomPhoto(false);
                             } else {
@@ -1928,16 +1979,16 @@ function runGas(fnName, ...args) {
                             renderAll();
                             return;
                         }
-                        setSyncStatus('error');
-                        showToast('Gagal memuat data dari Sheets, menggunakan cache lokal.', 'error');
+                        const errMsg = res && res.error ? res.error : '';
+                        setSyncStatus('error', String(errMsg).includes('Akses ditolak') ? 'API Key Ditolak' : 'Gagal Sinkron');
+                        showToast('Gagal memuat data dari Sheets' + (errMsg ? ': ' + errMsg : ', menggunakan cache lokal.'), 'error');
                     } catch (err) {
                         setSyncStatus('error');
-                        showToast('Tidak dapat terhubung ke Google Sheets.', 'error');
+                        showToast('Tidak dapat terhubung ke Google Sheets (memakai data lokal).', 'error');
                     }
                 } else {
                     setSyncStatus('local');
                 }
-
                 // Fallback / Mode Lokal (localStorage)
                 try {
                     const savedSettings = localStorage.getItem(SETTINGS_KEY);
@@ -3313,7 +3364,223 @@ function runGas(fnName, ...args) {
                 renderAll();
                 showToast('Semua data berhasil direset.');
             });
+// --- MODAL KONEKSI GOOGLE SHEETS ---
+            const cloudEls = {
+                modal: document.getElementById('cloudModal'),
+                btnClose: document.getElementById('btnCloseCloudModal'),
+                statusBox: document.getElementById('cloudStatusBox'),
+                uploadNotice: document.getElementById('cloudUploadNotice'),
+                uploadNoticeText: document.getElementById('cloudUploadNoticeText'),
+                btnUploadLocal: document.getElementById('btnUploadLocalToCloud'),
+                btnUseEmptyCloud: document.getElementById('btnUseEmptyCloud'),
+                form: document.getElementById('cloudForm'),
+                urlInput: document.getElementById('cloudUrlInput'),
+                keyInput: document.getElementById('cloudKeyInput'),
+                btnToggleKey: document.getElementById('btnToggleCloudKey'),
+                btnSave: document.getElementById('btnSaveCloud'),
+                extraActions: document.getElementById('cloudExtraActions'),
+                btnRefresh: document.getElementById('btnRefreshCloud'),
+                btnDisconnect: document.getElementById('btnDisconnectCloud')
+            };
 
+            function setCloudStatusBox(type, msg) {
+                if (!cloudEls.statusBox) return;
+                cloudEls.statusBox.textContent = msg;
+                if (type === 'ok') {
+                    cloudEls.statusBox.className = 'mb-4 px-3.5 py-2.5 rounded-xl border text-xs font-medium bg-emerald-50 text-emerald-700 border-emerald-200';
+                } else if (type === 'error') {
+                    cloudEls.statusBox.className = 'mb-4 px-3.5 py-2.5 rounded-xl border text-xs font-medium bg-rose-50 text-rose-700 border-rose-200';
+                } else if (type === 'loading') {
+                    cloudEls.statusBox.className = 'mb-4 px-3.5 py-2.5 rounded-xl border text-xs font-medium bg-amber-50 text-amber-700 border-amber-200';
+                } else {
+                    cloudEls.statusBox.className = 'mb-4 px-3.5 py-2.5 rounded-xl border text-xs font-medium bg-slate-50 text-slate-600 border-slate-200';
+                }
+            }
+
+            function validateAppsScriptUrl(rawUrl) {
+                let parsed;
+                try {
+                    parsed = new URL(rawUrl);
+                } catch (_) {
+                    return 'Format URL tidak valid. Pastikan diawali https://script.google.com/';
+                }
+                if (parsed.protocol !== 'https:' || parsed.hostname !== 'script.google.com') {
+                    return 'URL tidak valid. Harus diawali https://script.google.com/';
+                }
+                if (parsed.pathname.endsWith('/dev')) {
+                    return 'Jangan pakai URL /dev. Salin URL /exec dari menu Kelola deployment.';
+                }
+                if (!parsed.pathname.endsWith('/exec')) {
+                    return 'URL harus berakhiran /exec.';
+                }
+                return '';
+            }
+
+            function openCloudModal() {
+                if (isGAS) {
+                    setCloudStatusBox('ok', 'Status: Terhubung langsung di dalam Google Apps Script.');
+                    cloudEls.form.classList.add('hidden');
+                    cloudEls.extraActions.classList.add('hidden');
+                    cloudEls.extraActions.classList.remove('grid');
+                    cloudEls.uploadNotice.classList.add('hidden');
+                } else {
+                    const cfg = getCloudConfig();
+                    cloudEls.urlInput.value = cfg.url;
+                    cloudEls.keyInput.value = cfg.apiKey;
+                    cloudEls.keyInput.type = 'password';
+                    cloudEls.btnToggleKey.textContent = 'Lihat';
+                    cloudEls.form.classList.remove('hidden');
+
+                    const pendingUpload = localStorage.getItem(CLOUD_PENDING_UPLOAD_KEY) === '1';
+                    if (cfg.url && cfg.apiKey && pendingUpload && transactions.length > 0) {
+                        setCloudStatusBox('ok', 'Berhasil terhubung! Sheet masih kosong, data lokal Anda tetap aman.');
+                        cloudEls.uploadNoticeText.textContent = `Ditemukan ${transactions.length} catatan lokal di perangkat ini. Pilih apakah ingin mengirimnya ke Google Sheets atau memakai Sheet kosong:`;
+                        cloudEls.uploadNotice.classList.remove('hidden');
+                        cloudEls.extraActions.classList.remove('hidden');
+                        cloudEls.extraActions.classList.add('grid');
+                    } else if (cfg.url && cfg.apiKey) {
+                        cloudEls.uploadNotice.classList.add('hidden');
+                        setCloudStatusBox('ok', 'Status: Konfigurasi tersimpan. Anda bisa memuat ulang atau memperbarui URL/API Key.');
+                        cloudEls.extraActions.classList.remove('hidden');
+                        cloudEls.extraActions.classList.add('grid');
+                    } else {
+                        cloudEls.uploadNotice.classList.add('hidden');
+                        setCloudStatusBox('local', 'Status: Mode Lokal (belum terhubung ke Google Sheets).');
+                        cloudEls.extraActions.classList.add('hidden');
+                        cloudEls.extraActions.classList.remove('grid');
+                    }
+                }
+                cloudEls.modal.classList.remove('hidden');
+                cloudEls.modal.classList.add('flex');
+            }
+
+            function closeCloudModal() {
+                cloudEls.modal.classList.add('hidden');
+                cloudEls.modal.classList.remove('flex');
+            }
+
+            if (dom.syncStatusBadge) dom.syncStatusBadge.addEventListener('click', openCloudModal);
+            cloudEls.btnClose.addEventListener('click', closeCloudModal);
+            cloudEls.modal.addEventListener('click', e => { if (e.target === cloudEls.modal) closeCloudModal(); });
+
+            cloudEls.btnToggleKey.addEventListener('click', () => {
+                const isPwd = cloudEls.keyInput.type === 'password';
+                cloudEls.keyInput.type = isPwd ? 'text' : 'password';
+                cloudEls.btnToggleKey.textContent = isPwd ? 'Tutup' : 'Lihat';
+            });
+
+            cloudEls.form.addEventListener('submit', async e => {
+                e.preventDefault();
+                const url = cloudEls.urlInput.value.trim();
+                const apiKey = cloudEls.keyInput.value.trim();
+
+                const urlError = validateAppsScriptUrl(url);
+                if (urlError) return setCloudStatusBox('error', urlError);
+                if (!apiKey) return setCloudStatusBox('error', 'API Key tidak boleh kosong.');
+
+                cloudEls.btnSave.disabled = true;
+                cloudEls.btnSave.textContent = 'Menghubungkan...';
+                setCloudStatusBox('loading', 'Menguji koneksi ke Google Sheets...');
+
+                try {
+                    const res = await fetchToSheets('getInitialData', [], { url, apiKey });
+                    if (!res || !res.success) {
+                        setCloudStatusBox('error', 'Gagal terhubung: ' + (res && res.error ? res.error : 'Cek kembali URL /exec dan API Key.'));
+                        return;
+                    }
+
+                    localStorage.setItem(CLOUD_URL_KEY, url);
+                    localStorage.setItem(CLOUD_KEY_KEY, apiKey);
+                    const sheetTxs = Array.isArray(res.transactions) ? res.transactions : [];
+
+                    cloudEls.extraActions.classList.remove('hidden');
+                    cloudEls.extraActions.classList.add('grid');
+
+                    if (sheetTxs.length === 0 && transactions.length > 0) {
+                        localStorage.setItem(CLOUD_PENDING_UPLOAD_KEY, '1');
+                        setSyncStatus('ready', 'Perlu Unggah');
+                        setCloudStatusBox('ok', 'Berhasil terhubung! Sheet masih kosong, data lokal Anda tetap aman.');
+                        cloudEls.uploadNoticeText.textContent = `Ditemukan ${transactions.length} catatan lokal di perangkat ini. Pilih apakah ingin mengirimnya ke Google Sheets atau memakai Sheet kosong:`;
+                        cloudEls.uploadNotice.classList.remove('hidden');
+                    } else {
+                        localStorage.removeItem(CLOUD_PENDING_UPLOAD_KEY);
+                        transactions = sheetTxs;
+                        if (res.settings) settings = Object.assign({}, settings, res.settings);
+                        saveLocalData();
+                        setSyncStatus('ready');
+                        applyAppearance();
+                        renderAll();
+                        closeCloudModal();
+                        showToast('Berhasil terhubung ke Google Sheets!');
+                    }
+                } catch (err) {
+                    setCloudStatusBox('error', err.message || 'Tidak dapat menghubungi Apps Script.');
+                } finally {
+                    cloudEls.btnSave.disabled = false;
+                    cloudEls.btnSave.textContent = 'Simpan & Hubungkan';
+                }
+            });
+
+            cloudEls.btnUploadLocal.addEventListener('click', async () => {
+                cloudEls.btnUploadLocal.disabled = true;
+                cloudEls.btnUploadLocal.textContent = 'Mengirim...';
+                try {
+                    const r1 = await fetchToSheets('addTransactions', [transactions]);
+                    if (!r1 || !r1.success) {
+                        return setCloudStatusBox('error', 'Gagal mengirim transaksi: ' + (r1 && r1.error ? r1.error : ''));
+                    }
+                    const r2 = await fetchToSheets('saveSettings', [settings]);
+                    localStorage.removeItem(CLOUD_PENDING_UPLOAD_KEY);
+                    cloudEls.uploadNotice.classList.add('hidden');
+                    setSyncStatus('ready');
+                    if (r2 && r2.success) {
+                        setCloudStatusBox('ok', 'Semua data lokal berhasil dikirim ke Google Sheets!');
+                        showToast('Data lokal berhasil dikirim ke Google Sheets!');
+                    } else {
+                        setCloudStatusBox('ok', 'Transaksi terkirim, namun pengaturan gagal disimpan ke Sheets.');
+                        showToast('Transaksi terkirim ke Sheets (pengaturan gagal disimpan).', 'error');
+                    }
+                } catch (err) {
+                    setCloudStatusBox('error', err.message || 'Gagal mengirim data lokal.');
+                } finally {
+                    cloudEls.btnUploadLocal.disabled = false;
+                    cloudEls.btnUploadLocal.textContent = 'Kirim Data Lokal ke Sheets';
+                }
+            });
+
+            cloudEls.btnUseEmptyCloud.addEventListener('click', async () => {
+                localStorage.removeItem(CLOUD_PENDING_UPLOAD_KEY);
+                cloudEls.uploadNotice.classList.add('hidden');
+                setCloudStatusBox('loading', 'Memuat data dari Google Sheets...');
+                await loadData({ forceCloud: true });
+                setCloudStatusBox('ok', 'Aplikasi sekarang disinkronkan dengan data Google Sheets.');
+                showToast('Data disinkronkan dengan Google Sheets.');
+            });
+
+            cloudEls.btnRefresh.addEventListener('click', async () => {
+                setCloudStatusBox('loading', 'Memuat ulang data dari Google Sheets...');
+                await loadData();
+                if (dom.syncStatusBadge && dom.syncStatusBadge.className.includes('bg-rose-50')) {
+                    setCloudStatusBox('error', 'Gagal memuat ulang dari Google Sheets. Cek URL /exec, API Key, atau koneksi internet.');
+                } else {
+                    setCloudStatusBox('ok', 'Data terbaru dari Google Sheets sudah dimuat.');
+                    showToast('Sinkronisasi selesai!');
+                }
+            });
+
+            cloudEls.btnDisconnect.addEventListener('click', () => {
+                localStorage.removeItem(CLOUD_URL_KEY);
+                localStorage.removeItem(CLOUD_KEY_KEY);
+                localStorage.removeItem(CLOUD_PENDING_UPLOAD_KEY);
+                cloudEls.urlInput.value = '';
+                cloudEls.keyInput.value = '';
+                cloudEls.uploadNotice.classList.add('hidden');
+                cloudEls.extraActions.classList.add('hidden');
+                cloudEls.extraActions.classList.remove('grid');
+                setSyncStatus('local');
+                setCloudStatusBox('local', 'Status: Kembali ke Mode Lokal (catatan di perangkat tetap aman).');
+                showToast('Koneksi diputuskan. Kembali ke Mode Lokal.');
+            });
             // --- INISIALISASI ---
             function init() {
                 dom.footerYear.textContent = new Date().getFullYear();
