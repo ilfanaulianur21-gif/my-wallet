@@ -1,5 +1,10 @@
 <!DOCTYPE html>
 <html lang="id">
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#059669">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My Wallet">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -3320,5 +3325,12 @@ function runGas(fnName, ...args) {
             init();
         })();
     </script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+</script>
 </body>
 </html>
